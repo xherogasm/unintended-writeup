@@ -662,7 +662,7 @@ box-shadow:0 0 8px rgba(124,255,176,.6);cursor:pointer;}
 <audio id="bgm-audio" src="bg.mp3" loop preload="auto"></audio>
 <div id="bgm-vol">
   <span class="vi" id="bgm-vol-ico" title="mute / unmute">&#128266;</span>
-  <input id="bgm-range" type="range" min="0" max="100" value="65" aria-label="Volume">
+  <input id="bgm-range" type="range" min="0" max="100" value="20" aria-label="Volume">
 </div>
 <div id="bgm-hint">&#128266; click anywhere for sound</div>
 <button id="bgm-btn" type="button" aria-label="Toggle background music"
@@ -680,7 +680,7 @@ box-shadow:0 0 8px rgba(124,255,176,.6);cursor:pointer;}
       btn=document.getElementById('bgm-btn'),ico=document.getElementById('bgm-ico'),
       txt=document.getElementById('bgm-txt'),hint=document.getElementById('bgm-hint'),
       range=document.getElementById('bgm-range'),volIco=document.getElementById('bgm-vol-ico');
-  var lastVol=0.65; a.volume=0.65;
+  var lastVol=0.20; a.volume=0.20;
 
   function paintRange(){
     var v=Math.round(a.volume*100), pct=(a.muted?0:v);
@@ -719,7 +719,7 @@ box-shadow:0 0 8px rgba(124,255,176,.6);cursor:pointer;}
     if(a.paused) play(); paintRange(); });
   range.addEventListener('pointerdown',function(ev){ ev.stopPropagation(); });
   volIco.addEventListener('click',function(ev){ ev.stopPropagation();
-    if(a.muted||a.volume===0){ a.muted=false; a.volume=lastVol||0.65; if(a.paused) play(); }
+    if(a.muted||a.volume===0){ a.muted=false; a.volume=lastVol||0.20; if(a.paused) play(); }
     else { lastVol=a.volume; a.muted=true; }
     paintRange(); });
 
