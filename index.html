@@ -637,7 +637,7 @@ h2.sec .num{transition:text-shadow .3s}
 
 <!-- ===== background audio (YouTube hidden player) ===== -->
 <style>
-@keyframes bgmPulse{0%,100%{box-shadow:0 2px 14px rgba(0,0,0,.5),0 0 0 0 rgba(124,255,176,.0)}
+@keyframes bgmPulse{0%,100%{box-shadow:0 2px 14px rgba(0,0,0,.5),0 0 0 0 rgba(124,255,176,0)}
 50%{box-shadow:0 2px 18px rgba(0,0,0,.5),0 0 22px 4px rgba(124,255,176,.28)}}
 #bgm-btn.pulsing{animation:bgmPulse 1.5s ease-in-out infinite;border-color:rgba(124,255,176,.6)!important;color:#7CFFB0!important}
 #bgm-hint{position:fixed;bottom:62px;right:18px;z-index:99999;font-family:'JetBrains Mono',monospace;
@@ -647,7 +647,7 @@ backdrop-filter:blur(6px);opacity:0;transform:translateY(6px);transition:opacity
 white-space:nowrap;box-shadow:0 2px 14px rgba(0,0,0,.5)}
 #bgm-hint.show{opacity:1;transform:translateY(0)}
 </style>
-<div id="bgm-wrap" style="position:fixed;left:-9999px;top:0;width:200px;height:150px;overflow:hidden;pointer-events:none;" aria-hidden="true"><div id="bgm-yt"></div></div>
+<audio id="bgm-audio" src="bg.mp3" loop preload="auto"></audio>
 <div id="bgm-hint">&#128266; click anywhere for sound</div>
 <button id="bgm-btn" type="button" aria-label="Toggle background music"
   style="position:fixed;bottom:18px;right:18px;z-index:99999;display:inline-flex;align-items:center;gap:8px;
@@ -660,54 +660,39 @@ white-space:nowrap;box-shadow:0 2px 14px rgba(0,0,0,.5)}
 </button>
 <script>
 (function(){
-  var VIDEO_ID="d5K8XXHxT4U", START=4, player=null, ready=false, muted=true;
-  var btn=document.getElementById('bgm-btn'),ico=document.getElementById('bgm-ico'),
+  var a=document.getElementById('bgm-audio'),
+      btn=document.getElementById('bgm-btn'),ico=document.getElementById('bgm-ico'),
       txt=document.getElementById('bgm-txt'),hint=document.getElementById('bgm-hint');
+  a.volume=0.65;
 
-  function paintOn(){
-    muted=false; btn.classList.remove('pulsing'); if(hint)hint.classList.remove('show');
-    ico.innerHTML='&#128266;'; txt.textContent='pause music'; btn.style.color='#7CFFB0';
+  function paintOn(){ ico.innerHTML='&#128266;'; txt.textContent='pause music'; btn.style.color='#7CFFB0';
+    btn.classList.remove('pulsing'); if(hint)hint.classList.remove('show');
     btn.style.borderColor='rgba(124,255,176,.55)';
-    btn.style.boxShadow='0 2px 18px rgba(0,0,0,.5),0 0 22px rgba(124,255,176,.18),0 0 0 1px rgba(124,255,176,.12) inset';
-  }
-  function paintMuted(){
-    muted=true; ico.innerHTML='&#128263;'; txt.textContent='tap for sound'; btn.style.color='#9fb3a6';
-    btn.style.borderColor='rgba(124,255,176,.35)'; btn.classList.add('pulsing'); if(hint)hint.classList.add('show');
-  }
+    btn.style.boxShadow='0 2px 18px rgba(0,0,0,.5),0 0 22px rgba(124,255,176,.18),0 0 0 1px rgba(124,255,176,.12) inset'; }
+  function paintPaused(){ ico.innerHTML='&#9654;'; txt.textContent='play music'; btn.style.color='#9fb3a6';
+    btn.style.borderColor='rgba(124,255,176,.35)';
+    btn.style.boxShadow='0 2px 14px rgba(0,0,0,.5),0 0 0 1px rgba(124,255,176,.06) inset'; }
+  function paintWaiting(){ ico.innerHTML='&#128263;'; txt.textContent='tap for sound';
+    btn.classList.add('pulsing'); if(hint)hint.classList.add('show'); }
 
-  function unmute(){
-    if(!ready||!player) return;
-    try{ player.unMute(); player.setVolume(100);
-         if(player.getPlayerState()!==1){ player.seekTo(START,true); } player.playVideo(); }catch(e){}
-    paintOn();
-  }
+  function play(){ var p=a.play(); if(p&&p.then){ p.then(paintOn).catch(function(){ paintWaiting(); }); } else { paintOn(); } }
+
+  // try immediate autoplay (works if browser allows); otherwise wait for first gesture
+  play();
 
   var EVTS=['pointerdown','click','keydown','touchstart'];
-  function onGesture(){ EVTS.forEach(function(ev){document.removeEventListener(ev,onGesture,true);}); unmute(); }
-  function arm(){ EVTS.forEach(function(ev){document.addEventListener(ev,onGesture,true);}); }
+  function onGesture(){ EVTS.forEach(function(ev){document.removeEventListener(ev,onGesture,true);});
+    if(a.paused) play(); }
+  EVTS.forEach(function(ev){ document.addEventListener(ev,onGesture,true); });
 
-  window.onYouTubeIframeAPIReady=function(){
-    player=new YT.Player('bgm-yt',{
-      width:'200',height:'150',videoId:VIDEO_ID,
-      playerVars:{autoplay:1,mute:1,controls:0,start:START,loop:1,playlist:VIDEO_ID,
-                  modestbranding:1,playsinline:1,disablekb:1,fs:0,rel:0},
-      events:{
-        onReady:function(){ ready=true; try{player.mute();player.seekTo(START,true);player.playVideo();}catch(e){}
-                            paintMuted(); arm(); },
-        onStateChange:function(e){ if(e.data===YT.PlayerState.ENDED){ player.seekTo(START,true); player.playVideo(); } }
-      }
-    });
-  };
-  var s=document.createElement('script'); s.src="https://www.youtube.com/iframe_api";
-  (document.head||document.documentElement).appendChild(s);
+  a.addEventListener('play',paintOn);
+  a.addEventListener('pause',function(){ if(!a.ended) paintPaused(); });
 
-  btn.addEventListener('click',function(ev){
-    ev.stopPropagation();
-    if(!ready||!player) return;
-    if(muted){ unmute(); return; }
-    try{ if(player.getPlayerState()===1){ player.pauseVideo(); ico.innerHTML='&#9654;'; txt.textContent='resume'; }
-         else { player.playVideo(); paintOn(); } }catch(e){}
-  });
+  btn.addEventListener('click',function(ev){ ev.stopPropagation();
+    if(a.paused) play(); else { a.pause(); paintPaused(); } });
+
+  // start in waiting state visuals until play resolves
+  paintWaiting();
 })();
 </script>
 
