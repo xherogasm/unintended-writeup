@@ -639,58 +639,75 @@ h2.sec .num{transition:text-shadow .3s}
 <div id="bgm-yt" style="position:fixed;width:0;height:0;overflow:hidden;left:-9999px;top:-9999px;" aria-hidden="true"></div>
 <button id="bgm-btn" type="button" aria-label="Toggle background music"
   style="position:fixed;bottom:18px;right:18px;z-index:99999;display:inline-flex;align-items:center;gap:8px;
-         font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.04em;color:#7CFFB0;
+         font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.04em;color:#9fb3a6;
          background:rgba(7,17,10,.82);border:1px solid rgba(124,255,176,.35);border-radius:999px;
          padding:9px 14px;cursor:pointer;backdrop-filter:blur(6px);
          box-shadow:0 2px 14px rgba(0,0,0,.5),0 0 0 1px rgba(124,255,176,.06) inset;
          transition:border-color .2s,color .2s,box-shadow .2s;">
-  <span id="bgm-ico" style="font-size:14px;line-height:1;">&#9654;</span><span id="bgm-txt">play music</span>
+  <span id="bgm-ico" style="font-size:14px;line-height:1;">&#128263;</span><span id="bgm-txt">tap for sound</span>
 </button>
 <script>
 (function(){
-  var VIDEO_ID = "d5K8XXHxT4U", START = 4, player = null, ready = false, playing = false;
-  var btn = document.getElementById('bgm-btn'),
-      ico = document.getElementById('bgm-ico'),
-      txt = document.getElementById('bgm-txt');
+  var VIDEO_ID="d5K8XXHxT4U", START=4, player=null, ready=false, started=false, muted=true;
+  var btn=document.getElementById('bgm-btn'),
+      ico=document.getElementById('bgm-ico'),
+      txt=document.getElementById('bgm-txt');
 
-  function setUI(on){
-    playing = on;
-    ico.innerHTML = on ? '&#10073;&#10073;' : '&#9654;';
-    txt.textContent = on ? 'pause music' : 'play music';
-    btn.style.color = on ? '#7CFFB0' : '#9fb3a6';
-    btn.style.borderColor = on ? 'rgba(124,255,176,.55)' : 'rgba(124,255,176,.35)';
-    btn.style.boxShadow = on
-      ? '0 2px 18px rgba(0,0,0,.5),0 0 22px rgba(124,255,176,.18),0 0 0 1px rgba(124,255,176,.12) inset'
-      : '0 2px 14px rgba(0,0,0,.5),0 0 0 1px rgba(124,255,176,.06) inset';
+  function paint(){
+    if(!ready){ ico.innerHTML='&#9654;'; txt.textContent='music'; return; }
+    if(muted){
+      ico.innerHTML='&#128263;'; txt.textContent='tap for sound'; btn.style.color='#9fb3a6';
+      btn.style.borderColor='rgba(124,255,176,.35)';
+      btn.style.boxShadow='0 2px 14px rgba(0,0,0,.5),0 0 0 1px rgba(124,255,176,.06) inset';
+    } else {
+      ico.innerHTML='&#128266;'; txt.textContent='pause music'; btn.style.color='#7CFFB0';
+      btn.style.borderColor='rgba(124,255,176,.55)';
+      btn.style.boxShadow='0 2px 18px rgba(0,0,0,.5),0 0 22px rgba(124,255,176,.18),0 0 0 1px rgba(124,255,176,.12) inset';
+    }
   }
 
-  window.onYouTubeIframeAPIReady = function(){
-    player = new YT.Player('bgm-yt', {
-      videoId: VIDEO_ID,
-      playerVars: { autoplay:0, controls:0, start:START, loop:1, playlist:VIDEO_ID,
-                    modestbranding:1, playsinline:1, disablekb:1, fs:0, rel:0 },
-      events: {
-        onReady: function(){ ready = true; },
-        onStateChange: function(e){
-          if(e.data === YT.PlayerState.ENDED){ player.seekTo(START, true); player.playVideo(); }
-          if(e.data === YT.PlayerState.PLAYING) setUI(true);
-          if(e.data === YT.PlayerState.PAUSED)  setUI(false);
+  function unmute(){
+    if(!ready||!player) return;
+    try{ player.unMute(); player.setVolume(100);
+         if(player.getPlayerState()!==1){ player.seekTo(START,true); } player.playVideo(); }catch(e){}
+    muted=false; paint();
+  }
+
+  // first real user gesture anywhere -> unmute (scroll does NOT count, per Chromium policy)
+  var EVTS=['pointerdown','click','keydown','touchstart'];
+  function onGesture(){
+    EVTS.forEach(function(ev){ document.removeEventListener(ev,onGesture,true); });
+    unmute();
+  }
+  function arm(){ EVTS.forEach(function(ev){ document.addEventListener(ev,onGesture,true); }); }
+
+  window.onYouTubeIframeAPIReady=function(){
+    player=new YT.Player('bgm-yt',{
+      videoId:VIDEO_ID,
+      playerVars:{autoplay:1,mute:1,controls:0,start:START,loop:1,playlist:VIDEO_ID,
+                  modestbranding:1,playsinline:1,disablekb:1,fs:0,rel:0},
+      events:{
+        onReady:function(){ ready=true; try{ player.mute(); player.seekTo(START,true); player.playVideo(); }catch(e){} started=true; paint(); arm(); },
+        onStateChange:function(e){
+          if(e.data===YT.PlayerState.ENDED){ player.seekTo(START,true); player.playVideo(); }
         }
       }
     });
   };
 
-  // load IFrame API
-  var s = document.createElement('script');
-  s.src = "https://www.youtube.com/iframe_api";
-  (document.head || document.documentElement).appendChild(s);
+  var s=document.createElement('script'); s.src="https://www.youtube.com/iframe_api";
+  (document.head||document.documentElement).appendChild(s);
 
-  function toggle(){
-    if(!ready || !player){ return; }
-    if(playing){ player.pauseVideo(); }
-    else { try{ player.seekTo(START, true); }catch(e){} player.unMute(); player.playVideo(); }
-  }
-  btn.addEventListener('click', function(ev){ ev.stopPropagation(); toggle(); });
+  // button: if muted -> unmute; if playing with sound -> pause; if paused -> resume
+  btn.addEventListener('click',function(ev){
+    ev.stopPropagation();
+    if(!ready||!player) return;
+    if(muted){ unmute(); return; }
+    try{
+      if(player.getPlayerState()===1){ player.pauseVideo(); ico.innerHTML='&#9654;'; txt.textContent='resume'; }
+      else { player.playVideo(); paint(); }
+    }catch(e){}
+  });
 })();
 </script>
 
