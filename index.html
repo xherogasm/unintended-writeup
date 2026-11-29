@@ -646,8 +646,24 @@ border:1px solid rgba(124,255,176,.35);border-radius:8px;padding:7px 11px;pointe
 backdrop-filter:blur(6px);opacity:0;transform:translateY(6px);transition:opacity .5s,transform .5s;
 white-space:nowrap;box-shadow:0 2px 14px rgba(0,0,0,.5)}
 #bgm-hint.show{opacity:1;transform:translateY(0)}
+#bgm-vol{position:fixed;top:16px;right:16px;z-index:99999;display:inline-flex;align-items:center;gap:9px;
+font-family:'JetBrains Mono',monospace;background:rgba(7,17,10,.82);border:1px solid rgba(124,255,176,.35);
+border-radius:999px;padding:8px 13px;backdrop-filter:blur(6px);
+box-shadow:0 2px 14px rgba(0,0,0,.5),0 0 0 1px rgba(124,255,176,.06) inset;}
+#bgm-vol .vi{font-size:14px;line-height:1;color:#7CFFB0;cursor:pointer;user-select:none;}
+#bgm-range{-webkit-appearance:none;appearance:none;width:92px;height:4px;border-radius:999px;
+background:linear-gradient(90deg,#7CFFB0 0%,#7CFFB0 65%,rgba(124,255,176,.18) 65%,rgba(124,255,176,.18) 100%);
+outline:none;cursor:pointer;}
+#bgm-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:13px;height:13px;border-radius:50%;
+background:#7CFFB0;border:0;box-shadow:0 0 8px rgba(124,255,176,.6);cursor:pointer;}
+#bgm-range::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#7CFFB0;border:0;
+box-shadow:0 0 8px rgba(124,255,176,.6);cursor:pointer;}
 </style>
 <audio id="bgm-audio" src="bg.mp3" loop preload="auto"></audio>
+<div id="bgm-vol">
+  <span class="vi" id="bgm-vol-ico" title="mute / unmute">&#128266;</span>
+  <input id="bgm-range" type="range" min="0" max="100" value="65" aria-label="Volume">
+</div>
 <div id="bgm-hint">&#128266; click anywhere for sound</div>
 <button id="bgm-btn" type="button" aria-label="Toggle background music"
   style="position:fixed;bottom:18px;right:18px;z-index:99999;display:inline-flex;align-items:center;gap:8px;
@@ -662,9 +678,16 @@ white-space:nowrap;box-shadow:0 2px 14px rgba(0,0,0,.5)}
 (function(){
   var a=document.getElementById('bgm-audio'),
       btn=document.getElementById('bgm-btn'),ico=document.getElementById('bgm-ico'),
-      txt=document.getElementById('bgm-txt'),hint=document.getElementById('bgm-hint');
-  a.volume=0.65;
+      txt=document.getElementById('bgm-txt'),hint=document.getElementById('bgm-hint'),
+      range=document.getElementById('bgm-range'),volIco=document.getElementById('bgm-vol-ico');
+  var lastVol=0.65; a.volume=0.65;
 
+  function paintRange(){
+    var v=Math.round(a.volume*100), pct=(a.muted?0:v);
+    range.value=pct;
+    range.style.background='linear-gradient(90deg,#7CFFB0 0%,#7CFFB0 '+pct+'%,rgba(124,255,176,.18) '+pct+'%,rgba(124,255,176,.18) 100%)';
+    volIco.innerHTML=(a.muted||a.volume===0)?'&#128263;':(a.volume<0.5?'&#128264;':'&#128266;');
+  }
   function paintOn(){ ico.innerHTML='&#128266;'; txt.textContent='pause music'; btn.style.color='#7CFFB0';
     btn.classList.remove('pulsing'); if(hint)hint.classList.remove('show');
     btn.style.borderColor='rgba(124,255,176,.55)';
@@ -675,9 +698,8 @@ white-space:nowrap;box-shadow:0 2px 14px rgba(0,0,0,.5)}
   function paintWaiting(){ ico.innerHTML='&#128263;'; txt.textContent='tap for sound';
     btn.classList.add('pulsing'); if(hint)hint.classList.add('show'); }
 
-  function play(){ var p=a.play(); if(p&&p.then){ p.then(paintOn).catch(function(){ paintWaiting(); }); } else { paintOn(); } }
+  function play(){ var p=a.play(); if(p&&p.then){ p.then(paintOn).catch(paintWaiting); } else { paintOn(); } }
 
-  // try immediate autoplay (works if browser allows); otherwise wait for first gesture
   play();
 
   var EVTS=['pointerdown','click','keydown','touchstart'];
@@ -691,8 +713,18 @@ white-space:nowrap;box-shadow:0 2px 14px rgba(0,0,0,.5)}
   btn.addEventListener('click',function(ev){ ev.stopPropagation();
     if(a.paused) play(); else { a.pause(); paintPaused(); } });
 
-  // start in waiting state visuals until play resolves
-  paintWaiting();
+  // volume slider
+  range.addEventListener('input',function(ev){ ev.stopPropagation();
+    var v=parseInt(range.value,10)/100; a.muted=false; a.volume=v; if(v>0) lastVol=v;
+    if(a.paused) play(); paintRange(); });
+  range.addEventListener('pointerdown',function(ev){ ev.stopPropagation(); });
+  volIco.addEventListener('click',function(ev){ ev.stopPropagation();
+    if(a.muted||a.volume===0){ a.muted=false; a.volume=lastVol||0.65; if(a.paused) play(); }
+    else { lastVol=a.volume; a.muted=true; }
+    paintRange(); });
+
+  a.addEventListener('volumechange',paintRange);
+  paintWaiting(); paintRange();
 })();
 </script>
 
